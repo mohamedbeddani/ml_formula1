@@ -1,0 +1,21 @@
+# data (too large to share through git)
+raw/
+processed/
+backup/
+app/data/
+*.xlsx
+*.parquet
+*.csv.gz
+# trained models (rebuilt by the notebooks)
+*.joblib
+# misc
+__pycache__/
+*.log
+node_modules/
+.claude/
+
+# Local-only files (not published)
+presentation/build_deck.js
+presentation/F1_crash_risk_presentation.pptx
+presentation/F1_crash_risk_presentation_v2.pptx
+notebooks/cleaning_tasks.md

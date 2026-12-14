@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>F1 Incident Risk — Predicting crashes before they happen</title>
+<style>
+:root{--bg:#f4f4f6;--fg:#111218;--muted:#5d6070;--card:rgba(255,255,255,.78);--line:rgba(0,0,0,.12);--red:#e10600;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+:root[data-theme="dark"]{--bg:#07070b;--fg:#f2f2f5;--muted:#9a9db0;--card:rgba(18,18,26,.72);--line:rgba(255,255,255,.12)}
+:root{--green:#2fbf71;--yellow:#ffd12e;--orange:#ff8700;--teal:#00d2be}
+html{scroll-behavior:smooth;scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.55;overflow-x:hidden}
+body::before{content:"";position:fixed;inset:0;z-index:0;background:radial-gradient(55% 55% at var(--gx,50%) 55%,rgba(225,6,0,.16),transparent 70%),linear-gradient(rgba(5,5,8,.38),rgba(5,5,8,.38)),url(/static/bg.jpg) center/cover no-repeat;pointer-events:none}
+#bg{position:fixed;inset:0;width:100%;height:100%;z-index:0;display:block;transition:opacity .6s}
+#bg.dim{opacity:.12}
+nav{position:fixed;top:env(safe-area-inset-top,0px);left:0;right:0;z-index:5;display:flex;justify-content:space-between;align-items:center;padding:16px 5vw;backdrop-filter:blur(10px);background:linear-gradient(var(--bg),transparent)}
+nav b{letter-spacing:.14em;font-size:.9rem}nav b span{color:var(--red)}
+nav a{color:var(--muted);text-decoration:none;font-size:.85rem;margin-left:20px}
+nav a:hover{color:var(--fg)}
+nav a.app{color:var(--fg);font-weight:600}
+main{position:relative;z-index:1}
+section{min-height:100vh;display:flex;flex-direction:column;justify-content:center;padding:110px 5vw 60px;max-width:1200px;margin:auto}
+h1{font-size:clamp(2.6rem,8vw,6rem);line-height:1;margin:0 0 20px;letter-spacing:-.03em}
+h1 em{font-style:normal;color:var(--red)}
+h2{font-size:clamp(1.8rem,4.5vw,3rem);margin:0 0 14px;letter-spacing:-.02em}
+.tag{color:var(--red);font-size:.8rem;letter-spacing:.2em;text-transform:uppercase;font-weight:700;margin-bottom:12px}
+p.lead{font-size:clamp(1rem,2vw,1.25rem);color:var(--muted);max-width:620px}
+.btns{display:flex;gap:12px;margin-top:28px;flex-wrap:wrap}
+.btn{padding:13px 26px;border-radius:999px;border:1px solid var(--line);color:var(--fg);text-decoration:none;font-weight:600;background:var(--card);backdrop-filter:blur(8px);font:inherit;font-weight:600;cursor:pointer}
+.btn.p{background:var(--red);border-color:var(--red);color:#fff}
+.btn.s{padding:8px 16px;font-size:.85rem}
+.btn:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--red);outline-offset:2px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;margin-top:28px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;backdrop-filter:blur(10px);transition:transform .25s,border-color .25s}
+.card:hover{transform:translateY(-6px);border-color:var(--red)}
+.card h3{margin:0 0 6px;font-size:1.05rem}.card p{margin:0;color:var(--muted);font-size:.92rem}
+.num{font-size:clamp(2rem,5vw,3.2rem);font-weight:800;color:var(--red);line-height:1;font-variant-numeric:tabular-nums}
+.step{display:flex;gap:14px;align-items:flex-start}
+.step i{font-style:normal;font-weight:800;color:var(--red);font-size:1.3rem;min-width:30px}
+.rev{opacity:0;transform:translateY(36px);transition:opacity .8s,transform .8s}
+.rev.on{opacity:1;transform:none}
+footer{position:relative;z-index:1;text-align:center;color:var(--muted);font-size:.85rem;padding:40px 5vw 60px}
+.scroll{position:absolute;bottom:30px;left:5vw;color:var(--muted);font-size:.8rem;letter-spacing:.2em}
+@media(min-aspect-ratio:6/5){
+main section:not(.wide):nth-of-type(odd){padding-right:calc(min(1200px,100vw)*.54)}
+main section:not(.wide):nth-of-type(even){padding-left:calc(min(1200px,100vw)*.54)}
+main section .grid{grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+}
+@media(max-width:600px){nav a{display:none}}
+
+/* ---------- app sections ---------- */
+section.wide{max-width:1280px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:22px;backdrop-filter:blur(12px)}
+.panel.static:hover{transform:none}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:end}
+label.f{display:flex;flex-direction:column;gap:6px;font-size:.78rem;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;font-weight:600}
+select,input[type=file]{background:rgba(255,255,255,.06);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;font:inherit;min-width:150px}
+select option{background:#15151d}
+.chart{position:relative;margin-top:18px}
+.chart canvas{width:100%;height:340px;display:block}
+.tip{position:absolute;pointer-events:none;background:rgba(7,7,11,.92);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:.8rem;white-space:nowrap;display:none;font-variant-numeric:tabular-nums}
+.legend{display:flex;gap:18px;flex-wrap:wrap;font-size:.8rem;color:var(--muted);margin-top:10px}
+.legend i{display:inline-block;width:18px;height:3px;border-radius:2px;vertical-align:middle;margin-right:6px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.chip{padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--fg);font:inherit;font-size:.8rem;cursor:pointer}
+.chip:hover{border-color:var(--red)}
+.chip b{color:var(--red)}
+.two{display:grid;grid-template-columns:1.25fr 1fr;gap:16px;margin-top:24px}
+@media(max-width:900px){.two{grid-template-columns:1fr}}
+.slider{display:grid;grid-template-columns:1fr auto;gap:2px 12px;margin-bottom:14px}
+.slider span{font-size:.88rem}.slider output{font-size:.88rem;font-variant-numeric:tabular-nums;color:var(--muted)}
+.slider small{grid-column:1/-1;color:var(--muted);font-size:.75rem}
+.slider input{grid-column:1/-1;width:100%;accent-color:var(--red)}
+.gauge{display:flex;flex-direction:column;justify-content:center;gap:14px}
+.big{font-size:clamp(3rem,7vw,5rem);font-weight:800;line-height:1;font-variant-numeric:tabular-nums}
+.lvl{display:inline-block;padding:6px 14px;border-radius:999px;font-weight:700;font-size:.85rem;letter-spacing:.08em;text-transform:uppercase;color:#07070b}
+.bar{position:relative;height:12px;border-radius:999px;background:linear-gradient(90deg,var(--green) 0 55%,var(--yellow) 55% 72%,var(--orange) 72% 86%,var(--red) 86%)}
+.bar i{position:absolute;top:-6px;width:4px;height:24px;border-radius:2px;background:var(--fg);transition:left .3s;box-shadow:0 0 0 2px var(--bg)}
+.scale{display:flex;justify-content:space-between;font-size:.72rem;color:var(--muted)}
+.note{font-size:.8rem;color:var(--muted)}
+.drop{border:1.5px dashed var(--line);border-radius:14px;padding:26px;text-align:center;color:var(--muted);transition:border-color .2s}
+.drop.over{border-color:var(--red);color:var(--fg)}
+table{width:100%;border-collapse:collapse;font-size:.85rem;font-variant-numeric:tabular-nums;margin-top:12px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--muted);font-weight:600;font-size:.75rem;letter-spacing:.06em;text-transform:uppercase}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:6px}
+.err{color:#ff6b6b;font-size:.9rem;margin-top:10px}
+
+/* ---------- behind the model ---------- */
+section.wide{min-height:0;padding-top:90px;padding-bottom:46px}
+.badge{display:inline-block;padding:3px 10px;border-radius:999px;font-size:.7rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:#07070b;white-space:nowrap}
+.k-weak{background:#ff6b5e}.k-self{background:var(--teal)}.k-un{background:var(--yellow)}.k-hyb{background:var(--orange)}.k-base{background:#9a9db0}.k-sel{background:#fff}
+.wf{display:flex;gap:8px;flex-wrap:wrap}
+.wf button{flex:1 1 130px;text-align:left;padding:12px 14px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--fg);font:inherit;cursor:pointer}
+.wf button b{display:block;color:var(--red);font-size:.75rem;letter-spacing:.14em}
+.wf button.on{border-color:var(--red);background:rgba(225,6,0,.14)}
+.wf button:hover{border-color:var(--red)}
+.bignums{display:flex;gap:28px;flex-wrap:wrap;margin:18px 0 6px}
+.bignums div b{display:block;font-size:clamp(1.8rem,4vw,2.6rem);font-weight:800;line-height:1.05;font-variant-numeric:tabular-nums}
+.bignums div b.r{color:var(--red)}
+.bignums div small{color:var(--muted);font-size:.8rem}
+.mgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(285px,1fr));gap:16px;margin-top:24px}
+.mcard{background:var(--card);border:1px solid var(--line);border-radius:18px;backdrop-filter:blur(10px);overflow:hidden;transition:border-color .25s}
+.mcard:hover,.mcard.open{border-color:var(--red)}
+.mcard.sel{border-color:#fff;box-shadow:0 0 0 1px #fff inset}
+.mcard.open{grid-column:1/-1}
+.mhead{all:unset;display:block;box-sizing:border-box;width:100%;padding:20px;cursor:pointer}
+.mhead:focus-visible{outline:2px solid var(--red);outline-offset:-4px}
+.mtop{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+.mtop h3{margin:0;font-size:1.1rem}
+.mstats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:16px 0 12px}
+.mstats b{display:block;font-size:1.35rem;font-weight:800;font-variant-numeric:tabular-nums}
+.mstats small{display:block;color:var(--muted);font-size:.68rem;line-height:1.25}
+.fbar{height:7px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden;margin:6px 0 4px}
+.fbar i{display:block;height:100%;background:var(--red);border-radius:99px}
+.plain{color:var(--muted);font-size:.9rem;margin:8px 0 0}
+.more{display:block;margin-top:10px;color:var(--red);font-size:.8rem;font-weight:700}
+.mbody{padding:0 20px 22px;border-top:1px solid var(--line)}
+.mbody h4{margin:16px 0 4px;font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--red)}
+.mbody p{margin:0;color:var(--fg);font-size:.92rem;opacity:.9}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:6px 28px}
+@media(max-width:800px){.cols{grid-template-columns:1fr}.mstats{grid-template-columns:repeat(2,1fr)}}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:6px 0;border-bottom:1px solid var(--line);font-size:.88rem}
+.kv span:first-child{color:var(--muted)}.kv span:last-child{font-variant-numeric:tabular-nums;text-align:right}
+.gl{border-bottom:1px dotted var(--muted);cursor:help;position:relative}
+.gl:hover::after,.gl:focus::after{content:attr(data-t);position:absolute;left:0;top:125%;z-index:20;width:min(300px,70vw);background:#15151d;color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:.78rem;line-height:1.4;font-weight:400;letter-spacing:0;text-transform:none;box-shadow:0 8px 24px rgba(0,0,0,.5)}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button,.pill{padding:7px 13px;border-radius:999px;border:1px solid var(--line);background:rgba(255,255,255,.04);color:var(--fg);font:inherit;font-size:.82rem;cursor:pointer}
+.seg button.on{background:var(--red);border-color:var(--red);color:#fff}
+.seg button:hover{border-color:var(--red)}
+.hb{display:grid;grid-template-columns:minmax(150px,230px) 1fr 80px;gap:12px;align-items:center;margin:7px 0;font-size:.88rem}
+.hb .t{height:16px;border-radius:99px;background:rgba(255,255,255,.08);position:relative;overflow:hidden}
+.hb .t i{display:block;height:100%;border-radius:99px;background:#7a7d90;transition:width .5s}
+.hb.me .t i{background:var(--red)}
+.hb .v{font-variant-numeric:tabular-nums;text-align:right;font-weight:700}
+.hb .mk{position:absolute;top:0;bottom:0;width:2px;background:#fff;opacity:.55}
+.compare2{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:18px}
+@media(max-width:800px){.compare2{grid-template-columns:1fr}}
+.sidebyside{padding:18px;border-radius:16px;border:1px solid var(--line);background:rgba(255,255,255,.03)}
+.sidebyside h4{margin:0 0 8px;font-size:.95rem}
+.verdict{margin-top:16px;padding:14px 16px;border-left:3px solid var(--red);background:rgba(225,6,0,.1);border-radius:0 12px 12px 0;font-size:.92rem}
+table.cm{width:auto;margin:10px 0 0}
+table.cm td,table.cm th{text-align:right;padding:6px 12px}
+.heat{border-collapse:separate;border-spacing:4px;width:auto;margin:6px 0 0}
+.heat td,.heat th{padding:0;border:0;text-align:center}
+.heat th{font-size:.72rem;padding:2px 6px}
+.heat td button{all:unset;display:block;box-sizing:border-box;width:92px;height:56px;border-radius:10px;cursor:pointer;line-height:56px;font-weight:700;font-variant-numeric:tabular-nums;font-size:.9rem;border:2px solid transparent}
+.heat td button:hover,.heat td button.on{border-color:#fff}
+.heat td button:focus-visible{outline:2px solid #fff}
+.tbl{overflow:auto;max-height:520px;margin-top:12px;border-radius:12px;border:1px solid var(--line)}
+.tbl table{margin:0}
+.tbl th{position:sticky;top:0;background:#15151d;cursor:pointer;white-space:nowrap}
+.tbl tr.me td{background:rgba(225,6,0,.16)}.tbl tr.old td{background:rgba(255,209,46,.12)}
+.lift2{display:flex;flex-direction:column;gap:3px;min-width:150px}
+.lift2 i{display:block;height:7px;border-radius:99px}
+.lift2 .a{background:#7a7d90}.lift2 .b{background:var(--red)}
+.vd{font-size:.72rem;font-weight:700;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.vd.h{background:rgba(47,191,113,.2);color:#2fbf71}.vd.w{background:rgba(255,209,46,.18);color:var(--yellow)}.vd.n{background:rgba(255,77,77,.2);color:#ff6b6b}.vd.q{background:rgba(154,157,176,.2);color:var(--muted)}
+.fi{display:grid;grid-template-columns:minmax(150px,210px) 1fr 62px;gap:10px;align-items:center;margin:5px 0;font-size:.84rem;cursor:pointer}
+.fi .t{height:13px;border-radius:99px;background:rgba(255,255,255,.07);overflow:hidden}
+.fi .t i{display:block;height:100%;border-radius:99px}
+.fi:hover .n{color:var(--red)}
+.gdot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.fdesc{min-height:3em;margin-top:10px;padding:12px 14px;border-radius:12px;background:rgba(255,255,255,.05);font-size:.9rem}
+.stack{display:flex;height:26px;border-radius:99px;overflow:hidden;margin:10px 0 6px}
+.stack i{display:block;height:100%}
+.why{display:grid;grid-template-columns:minmax(140px,190px) 1fr 54px;gap:10px;align-items:center;margin:6px 0;font-size:.85rem}
+.why .t{position:relative;height:14px}
+.why .t::before{content:"";position:absolute;left:50%;top:-3px;bottom:-3px;width:1px;background:var(--muted);opacity:.6}
+.why .t i{position:absolute;top:0;height:100%;border-radius:99px}
+.why .v{text-align:right;font-variant-numeric:tabular-nums;font-weight:700}
+.rc{display:grid;grid-template-columns:1fr 260px;gap:16px;margin-top:16px}
+@media(max-width:900px){.rc{grid-template-columns:1fr}}
+.rc canvas{width:100%;aspect-ratio:16/10;display:block;border-radius:14px;background:rgba(0,0,0,.28)}
+.rc .lb .hb{grid-template-columns:44px 1fr 44px;margin:5px 0}
+.rc input[type=range]{width:100%;accent-color:var(--red)}
+.ticker{min-height:2.6em;margin-top:8px;font-size:.88rem;color:var(--muted)}
+.ticker b{color:#ff6b6b}
+.lim{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px;margin-top:20px}
+.dl{min-width:0;overflow:hidden;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 16px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.04);color:var(--fg);text-decoration:none;font-size:.9rem}
+.out div{padding:8px 10px;margin-bottom:6px;border:1px solid rgba(255,77,77,.5);border-radius:10px;background:rgba(255,77,77,.1);font-size:.85rem;line-height:1.35}.out b{color:#ff4d4d}.out small{color:var(--muted)}
+.dl:hover{border-color:var(--red)}
+.dl small{color:var(--muted);white-space:nowrap}.dl span{min-width:0;overflow-wrap:anywhere}
+.glo{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-top:14px}
+.glo div{padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.03);font-size:.85rem;color:var(--muted)}
+.glo b{display:block;color:var(--fg);margin-bottom:2px}
+pre.cmd{background:rgba(0,0,0,.4);border:1px solid var(--line);border-radius:10px;padding:12px 14px;font-size:.85rem;overflow:auto}
+</style>
+</head>
+<body>
+<canvas id="bg" aria-hidden="true"></canvas>
+<nav><b>F1 <span>INCIDENT</span> RISK</b><div><a href="#workflow">Method</a><a href="#ourmodels">Models</a><a href="#compare">Results</a><a class="app" href="#replay">Replay</a><a class="app" href="#race">Race</a><a class="app" href="#try">Try it</a><a class="app" href="#upload">Upload</a><a href="#glossary">Glossary</a></div></nav>
+<main>
+<section id="hero" style="position:relative">
+  <div class="tag">Machine Learning · Formula 1 Telemetry</div>
+  <h1>Predict the <em>crash</em><br>before it happens.</h1>
+  <p class="lead">A model trained on public race telemetry that estimates, for every car and every second, the risk that an incident starts within the next 5 seconds.</p>
+  <div class="btns"><a class="btn p" href="#replay">Open the app</a><a class="btn" href="#data">See the data</a></div>
+  <div class="scroll">SCROLL ↓</div>
+</section>
+
+<section id="data">
+  <div class="tag">The data</div>
+  <h2>Every race since 2018.</h2>
+  <p class="lead">Raw telemetry: speed, throttle, brake, gear, RPM, position and distance to the car ahead, plus weather, tyres and race-control messages.</p>
+  <div class="grid">
+    <div class="card rev"><div class="num" data-n="191">0</div><p>races analysed (2018–2026)</p></div>
+    <div class="card rev"><div class="num" data-n="154" data-s="M">0</div><p>telemetry rows (154,093,331)</p></div>
+    <div class="card rev"><div class="num" data-n="11">0</div><p>cleaning steps in the pipeline</p></div>
+    <div class="card rev"><div class="num" data-n="800">0</div><p>incidents labelled automatically</p></div>
+  </div>
+</section>
+
+<section id="pipeline">
+  <div class="tag">Cleaning pipeline</div>
+  <h2>From noisy sensors to trustworthy signal.</h2>
+  <p class="lead">One function, <code>clean_race()</code>, applied race by race. Order matters.</p>
+  <div class="grid">
+    <div class="card rev step"><i>01</i><div><h3>Missing time</h3><p>Drop rows with no session time.</p></div></div>
+    <div class="card rev step"><i>02</i><div><h3>Duplicates</h3><p>Keep the first measurement per driver and instant.</p></div></div>
+    <div class="card rev step"><i>03</i><div><h3>Throttle</h3><p>Clip impossible values to 0–100%.</p></div></div>
+    <div class="card rev step"><i>04</i><div><h3>Gear</h3><p>Mask impossible gears, forward-fill per driver.</p></div></div>
+    <div class="card rev step"><i>05</i><div><h3>Acceleration</h3><p>Clip noise to ±60 m/s², keep the row.</p></div></div>
+    <div class="card rev step"><i>06</i><div><h3>Gap ahead</h3><p>Distances over 10 km become NaN.</p></div></div>
+    <div class="card rev step"><i>07</i><div><h3>Distance</h3><p>Grid positions clipped at 0.</p></div></div>
+    <div class="card rev step"><i>08</i><div><h3>Frozen sensor</h3><p>Remove constant-speed streaks over 3 s.</p></div></div>
+    <div class="card rev step"><i>09</i><div><h3>Track status</h3><p>Remove Red Flag, Safety Car and VSC periods.</p></div></div>
+    <div class="card rev step"><i>10</i><div><h3>Pit laps</h3><p>Keep them, add in-lap and out-lap flags.</p></div></div>
+    <div class="card rev step"><i>11</i><div><h3>After the crash</h3><p>Drop data after a driver stops, to avoid leakage.</p></div></div>
+  </div>
+</section>
+
+<section id="model">
+  <div class="tag">Learning approach</div>
+  <h2>No perfect labels? No problem.</h2>
+  <div class="grid">
+    <div class="card rev"><h3>Weakly supervised</h3><p>Incident labels built from three noisy sources, each with a confidence score.</p></div>
+    <div class="card rev"><h3>Self-supervised</h3><p>A model of normal driving predicts the expected speed range from context.</p></div>
+    <div class="card rev"><h3>Anomaly scores</h3><p>The deviation from the normal range reveals risky behaviour.</p></div>
+    <div class="card rev"><h3>Association rules</h3><p>Patterns like back of the grid + laps 2–5 → incident, mined from 200,000 laps.</p></div>
+    <div class="card rev"><h3>Tuned hybrid forest</h3><p>300 trees, depth 8, leaf 200: ROC-AUC 0.777 on 2025–2026, seasons it never saw.</p></div>
+  </div>
+</section>
+
+<!-- ======================= BEHIND THE MODEL ======================= -->
+<section id="workflow" class="wide">
+  <div class="tag">How we built it</div>
+  <h2>From 30 GB of telemetry to one risk score.</h2>
+  <p class="lead">Six stages. Click a stage to see what we did and the real numbers.</p>
+  <div class="panel static" style="margin-top:20px"><div class="wf" id="wfSteps" role="tablist"></div><div id="wfDetail" aria-live="polite"></div></div>
+</section>
+
+<section id="labels" class="wide">
+  <div class="tag">Weak labels</div>
+  <h2>Nobody labelled the crashes. We built the labels.</h2>
+  <p class="lead">Three noisy sources are combined into 800 incidents, each with a severity level. This is the weakly supervised part of the project.</p>
+  <div id="lbBox"></div>
+</section>
+
+<section id="leakage" class="wide">
+  <div class="tag">Honest evaluation</div>
+  <h2>The score that was too good.</h2>
+  <p class="lead">Our first model scored 0.99. We did not celebrate; we checked.</p>
+  <div id="lkBox"></div>
+</section>
+
+<section id="ourmodels" class="wide">
+  <div class="tag">Our models</div>
+  <h2>Eight models, one box each.</h2>
+  <p class="lead">Each box shows the learning type, how many inputs the model uses, what it was trained on, its settings and its results. Click a box to open it. The selected model is outlined in white.</p>
+  <div class="seg" style="margin-top:14px"><span class="badge k-weak">weak labels</span><span class="badge k-self">self-supervised</span><span class="badge k-un">unsupervised</span><span class="badge k-hyb">hybrid</span><span class="badge k-base">baseline</span></div>
+  <div class="mgrid" id="modelGrid"></div>
+</section>
+
+<section id="accuracy" class="wide">
+  <div class="tag">The accuracy trap</div>
+  <h2>99.99 % accurate, and useless.</h2>
+  <p class="lead">Incidents are 1 in 9,500 seconds. A "model" that always says <i>no incident</i> is almost perfectly accurate. Try it: pick a model and an alarm budget.</p>
+  <div id="accBox"></div>
+</section>
+
+<section id="compare" class="wide">
+  <div class="tag">Comparative study</div>
+  <h2>Every model, same data, same metric.</h2>
+  <p class="lead">Pick the dataset and the metric. Baselines in grey, the selected model in red.</p>
+  <div id="cmpBox"></div>
+</section>
+
+<section id="rotation" class="wide">
+  <div class="tag">Season rotation</div>
+  <h2>Hide one season, test on it, repeat nine times.</h2>
+  <p class="lead">The hybrid model is compared with the old one on every season, each hidden in turn.</p>
+  <div id="rtBox"></div>
+</section>
+
+<section id="tuning" class="wide">
+  <div class="tag">Hyperparameter search</div>
+  <h2>18 settings tried. The simple forest won.</h2>
+  <p class="lead">Grid search on 2024, one final test on 2025–2026. Click a cell to see that run.</p>
+  <div id="tuBox"></div>
+</section>
+
+<section id="rules" class="wide">
+  <div class="tag">Association rules</div>
+  <h2>Which combinations of conditions come with incidents?</h2>
+  <p class="lead">Rules found on 2018–2023 and re-checked on 2024–2026. Most apparent patterns were luck.</p>
+  <div id="ruBox"></div>
+</section>
+
+<section id="features" class="wide">
+  <div class="tag">What the model looks at</div>
+  <h2>47 inputs, ranked by importance.</h2>
+  <p class="lead">Importance of each input in the selected model. Click an input to read what it means.</p>
+  <div id="ftBox"></div>
+</section>
+
+<!-- ======================= APP 1: REPLAY ======================= -->
+<section id="replay" class="wide">
+  <div class="tag">App · Replay a race</div>
+  <h2>Watch the risk, second by second.</h2>
+  <p class="lead">Races from 2025–2026, never used for training or tuning. Pick a driver: the curve is the model's risk, the dashed lines are the alarm levels, and the red marker is the real incident.</p>
+  <div class="panel static" style="margin-top:22px">
+    <div class="row">
+      <label class="f">Season<select id="rYear"></select></label>
+      <label class="f">Race<select id="rRace"></select></label>
+      <label class="f">Driver<select id="rDriver"></select></label>
+      <button class="btn s" id="rAll" type="button">Whole race</button>
+    </div>
+    <div class="chips" id="rInc"></div>
+    <div class="chart"><canvas id="rChart" role="img" aria-label="Risk curve for the selected driver"></canvas><div class="tip" id="rTip"></div></div>
+    <div class="legend">
+      <span><i style="background:var(--red)"></i>risk (model)</span>
+      <span><i style="background:rgba(255,255,255,.35)"></i>speed (km/h, right axis)</span>
+      <span><i style="background:var(--yellow)"></i>riskiest 5 %</span>
+      <span><i style="background:var(--orange)"></i>riskiest 1 %</span>
+      <span><i style="background:#ff4d4d"></i>riskiest 0.1 %</span>
+    </div>
+    <p class="note" id="rNote"></p>
+  </div>
+</section>
+
+<!-- ======================= APP: RACE MODE ======================= -->
+<section id="race" class="wide">
+  <div class="tag">App · Race mode</div>
+  <h2>The whole grid on the track map.</h2>
+  <p class="lead">Press play: every car moves on the circuit, coloured by its risk (green, yellow, orange, red). Crosses mark the real incidents.</p>
+  <div class="panel static" style="margin-top:22px">
+    <div class="row">
+      <label class="f">Season<select id="cYear"></select></label>
+      <label class="f">Race<select id="cRace"></select></label>
+      <label class="f">Speed<select id="cSpeed"><option value="4">× 4</option><option value="8" selected>× 8</option><option value="16">× 16</option><option value="32">× 32</option></select></label>
+      <button class="btn p s" id="cPlay" type="button">▶ Play</button>
+    </div>
+    <div class="chips" id="cInc"></div>
+    <div class="rc">
+      <div><canvas id="cCanvas" role="img" aria-label="Track map with cars coloured by risk"></canvas>
+        <input type="range" id="cSlider" min="0" max="100" value="0" aria-label="Race time">
+        <div class="legend"><span id="cClock"></span><span><i style="background:var(--green)"></i>normal</span><span><i style="background:var(--yellow)"></i>top 5 %</span><span><i style="background:var(--orange)"></i>top 1 %</span><span><i style="background:#ff4d4d"></i>top 0.1 %</span><span>✕ real incident</span></div>
+        <div class="ticker" id="cTicker"></div></div>
+      <div class="lb"><div class="tag" style="margin:0 0 6px">Riskiest right now</div><div id="cBoard"></div><div class="tag" style="margin:18px 0 6px">Crashed</div><div id="cOut" class="out"></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= APP 2: TRY IT ======================= -->
+<section id="try" class="wide">
+  <div class="tag">App · Try it yourself</div>
+  <h2>Change the situation. See the risk move.</h2>
+  <p class="lead">Start from a real second (a typical one, or one just before a real incident), then move the sliders. All 47 inputs go to the model; the sliders change the most important ones.</p>
+  <div class="two">
+    <div class="panel static">
+      <label class="f" style="margin-bottom:18px">Start from<select id="tPreset"></select></label>
+      <div id="tSliders"></div>
+    </div>
+    <div class="panel static gauge" aria-live="polite">
+      <div class="tag" style="margin:0">Risk of an incident within 5 s</div>
+      <div><span class="big" id="tBig">–</span> <span class="note">× a typical second</span></div>
+      <div><span class="lvl" id="tLvl">–</span></div>
+      <div><div class="bar"><i id="tMark" style="left:0"></i></div>
+        <div class="scale"><span>typical</span><span>top 5 %</span><span>top 1 %</span><span>top 0.1 %</span></div></div>
+      <p class="note" id="tExplain"></p>
+      <p class="note">The score ranks seconds by risk; it is not a calibrated probability. Alarm levels come from the 2024 season (validation).</p>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= APP 3: UPLOAD ======================= -->
+<section id="upload" class="wide">
+  <div class="tag">App · New data</div>
+  <h2>Upload your own seconds.</h2>
+  <p class="lead">A CSV with one row per car-second and any of the 47 model columns. Missing columns are filled with typical values, and the page tells you which.</p>
+  <div class="panel static" style="margin-top:22px">
+    <div class="drop" id="uDrop">
+      <p style="margin:0 0 12px">Drop a CSV here, or</p>
+      <label class="btn p s" style="display:inline-block">Choose a file<input type="file" id="uFile" accept=".csv,text/csv" hidden></label>
+      <a class="btn s" href="/api/example.csv" style="margin-left:8px">Download the example CSV</a>
+      <p class="note" style="margin:12px 0 0">Example: the real seconds before a lap-1 collision (Singapore 2025).</p>
+    </div>
+    <div class="err" id="uErr" role="alert"></div>
+    <div id="uOut" hidden>
+      <div class="chips" id="uSum"></div>
+      <div class="chart"><canvas id="uChart" role="img" aria-label="Risk of every uploaded row"></canvas><div class="tip" id="uTip"></div></div>
+      <p class="note" id="uFilled"></p>
+      <h3 style="margin:18px 0 0;font-size:1rem">Riskiest rows</h3>
+      <table><thead><tr><th>Row</th><th>Driver</th><th>Lap</th><th>Risk</th><th>Level</th></tr></thead><tbody id="uTable"></tbody></table>
+    </div>
+  </div>
+</section>
+
+<section id="limits" class="wide">
+  <div class="tag">Limits</div>
+  <h2>What this model cannot do.</h2>
+  <div class="lim" id="limBox"></div>
+</section>
+
+<section id="glossary" class="wide">
+  <div class="tag">Glossary</div>
+  <h2>Terms used on this page.</h2>
+  <div class="glo" id="gloBox"></div>
+</section>
+
+<section id="start">
+  <div class="tag">Project</div>
+  <h2>Built by Mohamed, ESI-SBA.</h2>
+  <p class="lead">Mini-project: weakly supervised, self-supervised and unsupervised learning on Formula 1 telemetry. Code, notebooks and report are in the project folder.</p>
+  <div class="btns"><a class="btn p" href="#hero">Back to the track ↑</a></div>
+</section>
+</main>
+<footer>F1 Incident Risk · mini-project · public telemetry 2018–2026</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+<script>
+/* ---------------- design: counters, reveal, 3D car ---------------- */
+(function(){
+var io=new IntersectionObserver(function(es){es.forEach(function(e){if(!e.isIntersecting)return;e.target.classList.add('on');var n=e.target.querySelector('[data-n]');if(n&&!n.d){n.d=1;var t=+n.dataset.n,s=n.dataset.s||'',st=performance.now();(function f(now){var k=Math.min(1,(now-st)/1400);n.textContent=Math.round(t*(1-Math.pow(1-k,3)))+s;if(k<1)requestAnimationFrame(f)})(st)}})},{threshold:.25});
+document.querySelectorAll('.rev').forEach(function(e){io.observe(e)});
+try{
+var cv=document.getElementById('bg');
+var R=new THREE.WebGLRenderer({canvas:cv,antialias:true,alpha:true});
+R.setPixelRatio(Math.min(Math.max(devicePixelRatio,1)*1.5,3));
+var S=new THREE.Scene(),C=new THREE.PerspectiveCamera(55,1,.1,200);
+R.outputEncoding=THREE.sRGBEncoding;S.add(new THREE.HemisphereLight(0xffffff,0x444455,1.1));S.add(new THREE.AmbientLight(0xffffff,.5));var fl=new THREE.DirectionalLight(0xffffff,.6);fl.position.set(-8,6,-10);S.add(fl);
+var dl=new THREE.DirectionalLight(0xffffff,.9);dl.position.set(8,14,6);S.add(dl);
+var car=new THREE.Group(),proc=new THREE.Group(),red=new THREE.MeshStandardMaterial({color:0xe10600,metalness:.5,roughness:.3}),blk=new THREE.MeshStandardMaterial({color:0x111111});
+function box(w,h,d,x,y,z,m){var b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);b.position.set(x,y,z);proc.add(b)}
+box(.5,.18,1.3,0,.3,0,red);box(.9,.05,.22,0,.22,.75,blk);box(.9,.08,.2,0,.5,-.6,blk);
+proc.scale.setScalar(1.4);car.add(proc);S.add(car);
+var glow=new THREE.PointLight(0xe10600,2,6);glow.position.y=.6;car.add(glow);
+fetch('/static/car.glb').then(function(r){return r.arrayBuffer()}).then(function(buf){
+ new THREE.GLTFLoader().parse(buf,'',function(g){
+  var m=g.scene;m.scale.setScalar(1.9);m.position.z=-.3;
+  m.traverse(function(o){if(o.isMesh&&o.material){o.material.side=THREE.DoubleSide;o.material.envMapIntensity=1;var mt=o.material;['map','normalMap','roughnessMap','metalnessMap','emissiveMap','aoMap'].forEach(function(k){if(mt[k]){mt[k].anisotropy=R.capabilities.getMaxAnisotropy();mt[k].needsUpdate=true}});if(o.geometry&&!o.geometry.attributes.normal)o.geometry.computeVertexNormals()}});
+  car.remove(proc);car.add(m)},function(err){console.warn('GLB error',err)})}).catch(function(e){console.warn('GLB load failed',e)});
+function size(){var w=innerWidth,h=innerHeight;R.setSize(w,h,false);C.aspect=w/h;C.updateProjectionMatrix()}
+size();addEventListener('resize',size);
+var mx=0,my=0,drag=false,lx=0,vel=0,man=0,isW=false,hw=1,cx=0,onWide=false;
+function inZone(e){if(!isW||onWide||e.target.closest('a,button,.btn,.card,.panel,nav,select,input,label'))return false;var sx=(.5+cx/hw*.5)*innerWidth;return Math.abs(e.clientX-sx)<innerWidth*.25}
+addEventListener('pointerdown',function(e){if(e.pointerType==='touch'||!inZone(e))return;drag=true;lx=e.clientX;vel=0;document.body.style.userSelect='none';document.body.style.cursor='grabbing';e.preventDefault()});
+addEventListener('pointermove',function(e){mx=e.clientX/innerWidth-.5;my=e.clientY/innerHeight-.5;
+ if(drag){var dx=e.clientX-lx;lx=e.clientX;man+=dx*.01;vel=dx*.01}else if(e.pointerType!=='touch'){document.body.style.cursor=inZone(e)?'grab':''}});
+function endDrag(){if(!drag)return;drag=false;document.body.style.userSelect='';document.body.style.cursor=''}
+addEventListener('pointerup',endDrag);addEventListener('pointercancel',endDrag);
+var sp=0,clock=new THREE.Clock(),rot=0,tx=0,first=true,last=performance.now(),secs=document.querySelectorAll('main section');
+(function loop(){requestAnimationFrame(loop);
+ var t=clock.getElapsedTime(),max=document.documentElement.scrollHeight-innerHeight,p=max>0?scrollY/max:0;
+ sp+=(p-sp)*.08;
+ var wide=C.aspect>1.2;
+ rot=.7+sp*Math.PI*3.2;
+ var now=performance.now(),dt=Math.min(.05,(now-last)/1000);last=now;
+ var dist=wide?12:19;
+ C.fov=wide?42:45;C.updateProjectionMatrix();
+ var idx=0,mid=innerHeight*.5;
+ for(var i=0;i<secs.length;i++){var rc=secs[i].getBoundingClientRect();if(rc.top<=mid&&rc.bottom>mid){idx=i;break}if(rc.top>mid){idx=Math.max(0,i-1);break}idx=i}
+ onWide=secs[idx].classList.contains('wide');cv.classList.toggle('dim',onWide);   // app sections: the car steps back
+ var halfW=Math.tan(C.fov*Math.PI/360)*dist*C.aspect;hw=halfW;isW=wide;
+ car.scale.setScalar(wide?Math.min(1,.8*halfW/5.4/1.9):1);
+ if(!drag){man+=vel;vel*=.94}
+ tx=wide&&!onWide?(idx%2===0?1:-1)*halfW*.5:0;
+ if(first){cx=tx;first=false}
+ cx+=(tx-cx)*(1-Math.exp(-dt*2.6));
+ var d=halfW>0?Math.min(1,Math.abs(cx-tx)/halfW):0,dir=tx>=cx?-1:1;
+ car.rotation.y=rot+man+dir*d*Math.PI*2;
+ car.position.set(cx,Math.sin(t*1.2)*.08+Math.sin(Math.min(1,d)*Math.PI)*.5,0);
+ document.documentElement.style.setProperty('--gx',(50+cx/halfW*50)+'%');
+ C.position.set(mx*1.5,3.2-sp*1.2+my*1,dist);
+ C.lookAt(0,.7,0);
+ R.render(S,C)})();
+}catch(e){console.warn('WebGL unavailable',e)}
+})();
+</script>
+
+<script>
+/* ---------------- app ---------------- */
+(function(){
+var META, THR, LV_COL={green:'#2fbf71',yellow:'#ffd12e',orange:'#ff8700',red:'#ff4d4d'};
+var $=function(id){return document.getElementById(id)};
+function api(url,opt){return fetch(url,opt).then(function(r){return r.json().then(function(j){if(!r.ok)throw new Error(j.error||r.statusText);return j})})}
+function lvl(r){return r>=THR.red?'red':r>=THR.orange?'orange':r>=THR.yellow?'yellow':'green'}
+function fmt(x,d){return x==null||isNaN(x)?'–':(+x).toFixed(d==null?2:d)}
+function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+
+/* small canvas line chart: series of {x[],y[],color,axis}, horizontal lines, vertical markers */
+function chart(cv,tip,o){
+  var dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;cv.width=W*dpr;cv.height=H*dpr;
+  var g=cv.getContext('2d');g.setTransform(dpr,0,0,dpr,0,0);g.clearRect(0,0,W,H);
+  var L=52,Rm=o.y2?52:16,T=12,B=30,pw=W-L-Rm,ph=H-T-B;
+  var x0=o.x0,x1=o.x1,y1=o.ymax,y2=o.y2max||1;
+  var X=function(x){return L+(x-x0)/(x1-x0||1)*pw},Y=function(y){return T+ph-(y/y1)*ph},Y2=function(y){return T+ph-(y/y2)*ph};
+  g.font='11px system-ui';g.fillStyle='#9a9db0';g.strokeStyle='rgba(255,255,255,.07)';g.lineWidth=1;
+  for(var i=0;i<=4;i++){var yy=T+ph*i/4;g.beginPath();g.moveTo(L,yy);g.lineTo(L+pw,yy);g.stroke();g.textAlign='right';g.fillText((y1*(1-i/4)).toFixed(2),L-8,yy+4);if(o.y2){g.textAlign='left';g.fillText(Math.round(y2*(1-i/4)),L+pw+8,yy+4)}}
+  g.textAlign='center';for(i=0;i<=6;i++){var xv=x0+(x1-x0)*i/6;g.fillText(o.xfmt(xv),X(xv),H-10)}
+  g.save();g.beginPath();g.rect(L,T,pw,ph);g.clip();
+  (o.series||[]).forEach(function(s){g.strokeStyle=s.color;g.lineWidth=s.w||1.6;g.beginPath();var st=false,F=s.axis===2?Y2:Y;
+    for(var k=0;k<s.x.length;k++){if(s.x[k]<x0||s.x[k]>x1)continue;var px=X(s.x[k]),py=F(s.y[k]);if(!st){g.moveTo(px,py);st=true}else g.lineTo(px,py)}g.stroke()});
+  (o.hlines||[]).forEach(function(h){g.strokeStyle=h.color;g.setLineDash([5,5]);g.lineWidth=1.2;g.beginPath();g.moveTo(L,Y(h.y));g.lineTo(L+pw,Y(h.y));g.stroke();g.setLineDash([])});
+  (o.marks||[]).forEach(function(m){if(m.x<x0||m.x>x1)return;g.strokeStyle=m.color;g.lineWidth=m.w||2;g.setLineDash(m.dash||[]);g.beginPath();g.moveTo(X(m.x),T);g.lineTo(X(m.x),T+ph);g.stroke();g.setLineDash([]);
+    if(m.label){g.fillStyle=m.color;g.font='bold 11px system-ui';g.textAlign=X(m.x)>L+pw-120?'right':'left';g.fillText(m.label,X(m.x)+(g.textAlign==='left'?6:-6),T+14)}});
+  g.restore();
+  cv.onmousemove=function(e){var r=cv.getBoundingClientRect(),px=e.clientX-r.left;if(px<L||px>L+pw){tip.style.display='none';return}
+    var xv=x0+(px-L)/pw*(x1-x0),s=o.series[0],best=-1,bd=1e9;for(var k=0;k<s.x.length;k++){var dd=Math.abs(s.x[k]-xv);if(dd<bd){bd=dd;best=k}}
+    if(best<0)return;tip.innerHTML=o.tip(best);tip.style.display='block';var tw=tip.offsetWidth;tip.style.left=Math.min(px+14,W-tw-4)+'px';tip.style.top='10px'};
+  cv.onmouseleave=function(){tip.style.display='none'};
+}
+
+/* ---------- replay ---------- */
+var R={data:null,view:null};
+function races(year){return META.races.filter(function(r){return String(r.year)===year})}
+function curRace(){return META.races.find(function(r){return String(r.year)===$('rYear').value&&r.race===$('rRace').value})}
+function fillRaces(){var rs=races($('rYear').value);$('rRace').innerHTML=rs.map(function(r){return '<option'+(r.incidents.length?'':'')+'>'+esc(r.race)+'</option>'}).join('');var w=rs.find(function(r){return r.incidents.length});if(w)$('rRace').value=w.race;fillDrivers()}
+function fillDrivers(){var r=curRace(),hit={};r.incidents.forEach(function(i){hit[i.driver]=1});
+  $('rDriver').innerHTML=r.drivers.map(function(d){return '<option value="'+esc(d)+'">'+esc(d)+(hit[d]?'  ⚠':'')+'</option>'}).join('');
+  if(r.incidents.length)$('rDriver').value=r.incidents[0].driver;
+  $('rInc').innerHTML=r.incidents.length?r.incidents.map(function(i,k){return '<button class="chip" type="button" data-k="'+k+'"><b>'+esc(i.driver)+'</b> lap '+i.lap+' · '+esc(i.type.replace('_',' '))+' · level '+i.level+'</button>'}).join(''):'<span class="note">No labelled incident in this race.</span>';
+  loadReplay(true)}
+function loadReplay(zoom){var r=curRace(),drv=$('rDriver').value;
+  api('/api/replay?year='+r.year+'&race='+encodeURIComponent(r.race)+'&driver='+encodeURIComponent(drv)).then(function(d){R.data=d;
+    var inc=r.incidents.find(function(i){return i.driver===drv});
+    R.view=zoom&&inc?[(inc.t-d.t0)/60-4,(inc.t-d.t0)/60+1.5]:null;drawReplay()}).catch(function(e){$('rNote').textContent=e.message})}
+function drawReplay(){var d=R.data;if(!d||!META)return;var r=curRace(),drv=$('rDriver').value;
+  var x0=R.view?Math.max(d.t[0],R.view[0]):d.t[0],x1=R.view?Math.min(d.t[d.t.length-1],R.view[1]):d.t[d.t.length-1];
+  var ymax=0;for(var k=0;k<d.t.length;k++)if(d.t[k]>=x0&&d.t[k]<=x1)ymax=Math.max(ymax,d.risk[k]);ymax=Math.max(ymax,THR.red)*1.1;
+  var marks=r.incidents.map(function(i){var mine=i.driver===drv;return{x:(i.t-d.t0)/60,color:mine?'#ff4d4d':'rgba(255,255,255,.25)',w:mine?2.5:1,dash:mine?[]:[3,4],label:mine?'INCIDENT: '+i.type.replace('_',' '):(R.view?i.driver:'')}});
+  chart($('rChart'),$('rTip'),{x0:x0,x1:x1,ymax:ymax,y2:true,y2max:360,xfmt:function(v){return v.toFixed(R.view?1:0)+' min'},
+    series:[{x:d.t,y:d.risk,color:'#e10600',w:2},{x:d.t,y:d.speed,color:'rgba(255,255,255,.28)',axis:2,w:1}],
+    hlines:[{y:THR.yellow,color:'#ffd12e'},{y:THR.orange,color:'#ff8700'},{y:THR.red,color:'#ff4d4d'}],marks:marks,
+    tip:function(k){var l=lvl(d.risk[k]);return 'min '+d.t[k].toFixed(2)+' · lap '+d.lap[k]+'<br>speed '+d.speed[k]+' km/h<br>risk <b>'+d.risk[k].toFixed(3)+'</b> <span class="dot" style="background:'+LV_COL[l]+'"></span>'+l}});
+  var inc=r.incidents.find(function(i){return i.driver===drv});
+  $('rNote').innerHTML=esc(drv)+': '+d.alarms.orange+' s in the riskiest 1 % and '+d.alarms.red+' s in the riskiest 0.1 % over the race.'+(inc&&inc.message?'<br>Race control: “'+esc(inc.message)+'”':'')}
+$('rYear').onchange=fillRaces;$('rRace').onchange=fillDrivers;$('rDriver').onchange=function(){loadReplay(true)};
+$('rAll').onclick=function(){R.view=null;drawReplay()};
+$('rInc').onclick=function(e){var b=e.target.closest('.chip');if(!b)return;var i=curRace().incidents[+b.dataset.k];$('rDriver').value=i.driver;loadReplay(true)};
+addEventListener('resize',function(){drawReplay();if(U.rows)drawUpload()});
+
+/* ---------- try it ---------- */
+var SL=[
+ {k:'speed',label:'Speed now',unit:'km/h',min:0,max:350,step:5,also:['speed_mean_10s']},
+ {k:'dist_ahead_min_10s',label:'Closest gap to the car ahead (last 10 s)',unit:'m',min:0,max:300,step:5,also:['dist_ahead']},
+ {k:'speed_deficit_max_10s',label:'Slower than this driver usually is here',unit:'km/h',min:0,max:150,step:5,also:['speed_deficit']},
+ {k:'below_max_10s',label:'Below the normal-driving range',unit:'ranges',min:0,max:3,step:.1,also:['below']},
+ {k:'normal_width',label:'Width of the normal range (how unpredictable)',unit:'km/h',min:5,max:150,step:1},
+ {k:'acc_x_min_10s',label:'Hardest braking (last 10 s)',unit:'m/s²',min:-60,max:0,step:1},
+ {k:'lap',label:'Lap',unit:'',min:1,max:70,step:1},
+ {k:'position_prev_lap',label:'Position (previous lap)',unit:'',min:1,max:20,step:1},
+ {k:'tyre_age_laps',label:'Tyre age',unit:'laps',min:0,max:50,step:1},
+ {k:'rainfall',label:'Rain',unit:'0 / 1',min:0,max:1,step:1}];
+var T={row:null,timer:0};
+function setPreset(i){var src=i<0?META.typical:META.examples[i].features;T.row=Object.assign({},src);
+  SL.forEach(function(s){var el=$('s_'+s.k),v=T.row[s.k];if(v==null)v=s.min;el.value=v;$('o_'+s.k).textContent=fmt(v,s.step<1?1:0)+' '+s.unit});predictNow()}
+function predictNow(){clearTimeout(T.timer);T.timer=setTimeout(function(){
+  window.dispatchEvent(new CustomEvent('f1row',{detail:T.row}));
+  api('/api/predict',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(T.row)}).then(function(p){
+    $('tBig').textContent=p.times_typical>=10?Math.round(p.times_typical):p.times_typical.toFixed(1);
+    var l=p.level;$('tLvl').textContent={green:'normal',yellow:'watch · top 5 %',orange:'warning · top 1 %',red:'alarm · top 0.1 %'}[l];$('tLvl').style.background=LV_COL[l];
+    // marker: piecewise position between the thresholds (matches the coloured bar)
+    var r=p.risk,pts=[[0,0],[THR.median,.18],[THR.yellow,.55],[THR.orange,.72],[THR.red,.86],[1,1]],pos=1;
+    for(var k=1;k<pts.length;k++)if(r<=pts[k][0]){var a=pts[k-1],b=pts[k];pos=a[1]+(r-a[0])/(b[0]-a[0]||1)*(b[1]-a[1]);break}
+    $('tMark').style.left='calc('+(pos*100).toFixed(1)+'% - 2px)';
+    $('tExplain').textContent='Model score '+r.toFixed(3)+'. A typical second scores '+THR.median.toFixed(3)+'; the riskiest 1 % of seconds score above '+THR.orange.toFixed(3)+'.'}).catch(function(e){$('tExplain').textContent=e.message})},120)}
+function buildTry(){
+  $('tPreset').innerHTML='<option value="-1">A typical second (2024 median)</option>'+META.examples.map(function(e,i){return '<option value="'+i+'">1 s before: '+esc(e.label)+'</option>'}).join('');
+  $('tSliders').innerHTML=SL.map(function(s){return '<label class="slider"><span>'+s.label+'</span><output id="o_'+s.k+'"></output><input type="range" id="s_'+s.k+'" min="'+s.min+'" max="'+s.max+'" step="'+s.step+'"></label>'}).join('');
+  SL.forEach(function(s){$('s_'+s.k).oninput=function(){var v=+this.value;T.row[s.k]=v;(s.also||[]).forEach(function(a){T.row[a]=v});$('o_'+s.k).textContent=fmt(v,s.step<1?1:0)+' '+s.unit;predictNow()}});
+  $('tPreset').onchange=function(){setPreset(+this.value)};setPreset(-1)}
+
+/* ---------- upload ---------- */
+var U={rows:null};
+function send(file){$('uErr').textContent='';if(!file)return;var fd=new FormData();fd.append('file',file);$('uDrop').querySelector('p').textContent='Scoring '+file.name+'…';
+  api('/api/upload',{method:'POST',body:fd}).then(function(res){U.rows=res.rows;$('uOut').hidden=false;
+    $('uSum').innerHTML=['green','yellow','orange','red'].map(function(l){return '<span class="chip"><span class="dot" style="background:'+LV_COL[l]+'"></span>'+{green:'normal',yellow:'top 5 %',orange:'top 1 %',red:'top 0.1 %'}[l]+': <b>'+res.summary[l]+'</b></span>'}).join('')+'<span class="chip">'+res.rows.length+' rows scored</span>';
+    $('uFilled').textContent=res.filled.length?'Filled with typical values ('+res.filled.length+' columns missing): '+res.filled.join(', '):'All 47 model columns were found in the file.';
+    var top=res.rows.slice().sort(function(a,b){return b.risk-a.risk}).slice(0,15);
+    $('uTable').innerHTML=top.map(function(r){return '<tr><td>'+r.row+'</td><td>'+esc(r.driver||'–')+'</td><td>'+esc(r.lap||'–')+'</td><td>'+r.risk.toFixed(3)+'</td><td><span class="dot" style="background:'+LV_COL[r.level]+'"></span>'+r.level+'</td></tr>'}).join('');
+    drawUpload();$('uDrop').querySelector('p').textContent='Drop another CSV here, or'}).catch(function(e){$('uErr').textContent=e.message;$('uDrop').querySelector('p').textContent='Drop a CSV here, or'})}
+function drawUpload(){var rs=U.rows,x=rs.map(function(r){return r.row}),y=rs.map(function(r){return r.risk}),ym=Math.max.apply(null,y.concat([THR.red]))*1.1;
+  chart($('uChart'),$('uTip'),{x0:1,x1:Math.max(2,rs.length),ymax:ym,xfmt:function(v){return 'row '+Math.round(v)},series:[{x:x,y:y,color:'#e10600',w:2}],
+    hlines:[{y:THR.yellow,color:'#ffd12e'},{y:THR.orange,color:'#ff8700'},{y:THR.red,color:'#ff4d4d'}],
+    tip:function(k){var r=rs[k];return 'row '+r.row+(r.lap?' · lap '+esc(r.lap):'')+'<br>risk <b>'+r.risk.toFixed(3)+'</b> '+r.level}})}
+$('uFile').onchange=function(){send(this.files[0]);this.value=''};
+var dz=$('uDrop');['dragenter','dragover'].forEach(function(t){dz.addEventListener(t,function(e){e.preventDefault();dz.classList.add('over')})});
+['dragleave','drop'].forEach(function(t){dz.addEventListener(t,function(e){e.preventDefault();dz.classList.remove('over')})});
+dz.addEventListener('drop',function(e){send(e.dataTransfer.files[0])});
+
+/* ---------- start ---------- */
+api('/api/meta').then(function(m){META=m;THR=m.thresholds;
+  var ys=[];m.races.forEach(function(r){if(ys.indexOf(String(r.year))<0)ys.push(String(r.year))});
+  $('rYear').innerHTML=ys.map(function(y){return '<option>'+y+'</option>'}).join('');fillRaces();buildTry()})
+ .catch(function(e){$('rNote').textContent='Could not reach the model server: '+e.message});
+})();
+</script>
+<script src="/static/insights.js?v=4"></script>
+</body>
+</html>
